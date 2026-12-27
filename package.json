@@ -1,0 +1,46 @@
+{
+  "name": "toolshop-playwright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Framework de automação E2E e de API com Playwright, TypeScript e Cucumber (Gherkin) para o Practice Software Testing - Toolshop",
+  "author": "Eduardo Mussulini (https://github.com/eduardomussulini)",
+  "scripts": {
+    "bdd": "bddgen",
+    "test": "bddgen && playwright test --project=api --project=bdd --project=ui --project=mobile",
+    "test:api": "playwright test --project=api",
+    "test:bdd": "bddgen && playwright test --project=bdd",
+    "test:ui": "playwright test --project=ui",
+    "test:mobile": "playwright test --project=mobile",
+    "test:smoke": "bddgen && playwright test --project=api --project=bdd --project=ui --grep @smoke",
+    "test:regression": "bddgen && playwright test --project=api --project=bdd --project=ui --grep @regression",
+    "test:navegadores": "bddgen && playwright test --project=bdd --project=bdd-firefox --project=bdd-webkit --grep @smoke",
+    "test:visual": "playwright test --project=visual",
+    "test:visual:atualizar": "playwright test --project=visual --update-snapshots",
+    "test:headed": "bddgen && playwright test --project=bdd --headed --workers=1",
+    "test:interativo": "bddgen && playwright test --ui",
+    "relatorio": "playwright show-report",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "formatar": "prettier --write .",
+    "formatar:checar": "prettier --check .",
+    "verificar": "npm run lint && npm run typecheck && npm run formatar:checar"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "dotenv": "^18.0.10",
+    "eslint": "^10.17.0",
+    "eslint-plugin-playwright": "^2.12.3",
+    "playwright-bdd": "^10.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "zod": "^4.6.7"
+  }
+}

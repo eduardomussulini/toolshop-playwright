@@ -1,0 +1,12 @@
+node_modules/
+.features-gen/
+playwright-report/
+test-results/
+blob-report/
+cucumber-report/
+.env
+.DS_Store
+Thumbs.db
+
+# Material pessoal de estudo: fica só no computador
+docs/GUIA-DE-ESTUDO.md

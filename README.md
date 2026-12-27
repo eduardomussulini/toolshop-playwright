@@ -1,0 +1,322 @@
+<a id="topo"></a>
+
+<h1 align="center">🎭 Toolshop - Playwright + TypeScript + Cucumber</h1>
+
+<p align="center">
+  <img alt="Playwright" src="https://img.shields.io/badge/Playwright-E2E%20%2B%20API-2EAD33">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
+  <img alt="Cucumber" src="https://img.shields.io/badge/Cucumber-BDD-23D96C?logo=cucumber&logoColor=white">
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?logo=githubactions&logoColor=white">
+</p>
+
+<p align="center">
+  <strong>Autor / Author: <a href="https://github.com/eduardomussulini">Eduardo Mussulini</a></strong>
+</p>
+
+<p align="center">
+  🇧🇷 <strong>Você está lendo em português</strong>
+  &nbsp;|&nbsp;
+  🇺🇸 <a href="#english"><strong>Want to read it in English? Click here</strong></a>
+</p>
+
+---
+
+<a id="portugues"></a>
+
+## 🇧🇷 Português
+
+Framework de automação de testes de interface e de API para o [Practice Software Testing (Toolshop)](https://practicesoftwaretesting.com), uma loja virtual de ferramentas criada para treino de testes de software.
+
+**Nesta página:** [Cobertura](#pt-cobertura) • [Tecnologias](#pt-tecnologias) • [Como executar](#pt-executar) • [Comandos](#pt-comandos) • [Arquitetura](#pt-arquitetura) • [Exemplo de cenário](#pt-exemplo) • [Decisões técnicas](#pt-decisoes) • [Pipeline](#pt-pipeline) • [Limitações](#pt-limitacoes) • [Autor](#pt-autor)
+
+<a id="pt-cobertura"></a>
+
+### ✅ Cobertura
+
+| Projeto  | Testes | Conteúdo                                                                                       |
+| -------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `api`    | 55     | Autenticação, cadastro, produtos, marcas, carrinho, pagamento, faturas, permissões e contratos |
+| `bdd`    | 65     | Login, cadastro, catálogo, carrinho, checkout, favoritos, contato, navegação e administração   |
+| `ui`     | 14     | Backend simulado, testes híbridos (API + tela) e acessibilidade                                |
+| `mobile` | 2      | Menu e layout em tela de celular                                                               |
+| `visual` | 2      | Comparação de imagens (execução à parte)                                                       |
+
+<a id="pt-tecnologias"></a>
+
+### 🛠️ Tecnologias
+
+| Ferramenta         | Uso no projeto                                       |
+| ------------------ | ---------------------------------------------------- |
+| Playwright         | Automação de interface e de API                      |
+| TypeScript         | Linguagem, em modo estrito                           |
+| Cucumber / Gherkin | Cenários de negócio, integrados com `playwright-bdd` |
+| Zod                | Validação dos contratos da API                       |
+| Faker              | Geração de massa de dados                            |
+| axe-core           | Testes de acessibilidade                             |
+| ESLint e Prettier  | Qualidade e padrão de código                         |
+| GitHub Actions     | Integração contínua                                  |
+
+<a id="pt-executar"></a>
+
+### ▶️ Como executar
+
+Pré-requisitos: [Node.js](https://nodejs.org) 22.13 ou superior e Git.
+
+```bash
+git clone https://github.com/eduardomussulini/toolshop-playwright.git
+cd toolshop-playwright
+npm install
+npx playwright install chromium
+npm test
+npm run relatorio
+```
+
+O último comando abre o relatório HTML. Para usar outro ambiente, como o Toolshop em Docker, copie `.env.example` para `.env` e ajuste os endereços.
+
+<a id="pt-comandos"></a>
+
+### 🏷️ Comandos
+
+| Comando                         | O que faz                                                            |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `npm test`                      | Roda API, BDD, interface e mobile                                    |
+| `npm run test:api`              | Só os testes de API                                                  |
+| `npm run test:bdd`              | Só os cenários em Gherkin                                            |
+| `npm run test:ui`               | Só mocks, híbridos e acessibilidade                                  |
+| `npm run test:mobile`           | Só os testes em tela de celular                                      |
+| `npm run test:smoke`            | Testes com a tag `@smoke`                                            |
+| `npm run test:regression`       | Testes com a tag `@regression`                                       |
+| `npm run test:headed`           | Mostra o navegador durante a execução                                |
+| `npm run test:interativo`       | Abre o modo interativo do Playwright                                 |
+| `npm run test:navegadores`      | Smoke em Chromium, Firefox e WebKit (exige `npx playwright install`) |
+| `npm run test:visual:atualizar` | Cria as imagens de referência do teste visual                        |
+| `npm run test:visual`           | Compara a tela com as imagens de referência                          |
+| `npm run verificar`             | Lint, tipos e formatação                                             |
+
+<a id="pt-arquitetura"></a>
+
+### 🏗️ Arquitetura
+
+```text
+Feature (Gherkin) → Step → Page / Component → Playwright → Toolshop
+Teste de API ───────────→ ToolshopApi ───────→ API REST
+```
+
+```text
+features/          cenários em Gherkin
+steps/             ligação entre os cenários e o código
+src/
+  api/             cliente da API
+  components/      partes comuns a várias páginas
+  data/            geração de massa de dados
+  fixtures/        preparo e limpeza de cada teste
+  pages/           Page Objects
+  schemas/         contratos da API
+  utils/           ambiente, cálculo de preços e mocks
+tests/             testes sem Gherkin: api, ui, mobile e visual
+docs/              achados para investigação
+```
+
+<a id="pt-exemplo"></a>
+
+### 📝 Exemplo de cenário
+
+A loja dá 5% de desconto quando **mais da metade** das unidades do carrinho é ecológica. O cenário testa os valores em volta desse limite:
+
+```gherkin
+Scenario Outline: Desconto ecológico de 5% - <caso>
+  Given que tenho <eco> unidade ecológica e <comum> comum no carrinho
+  Then o desconto ecológico <resultado> aparecer
+  And o total do carrinho deve corresponder a <eco> unidades ecológicas e <comum> comum
+
+  Examples:
+    | caso              | eco | comum | resultado |
+    | só ecológicos     | 1   | 0     | deve      |
+    | acima da metade   | 2   | 1     | deve      |
+    | exatamente metade | 1   | 1     | não deve  |
+    | abaixo da metade  | 1   | 2     | não deve  |
+```
+
+<a id="pt-decisoes"></a>
+
+### 🎯 Decisões técnicas
+
+- **Cada teste que precisa de um cliente cria o seu pela API.** A conta trava após três senhas erradas, então um usuário compartilhado faria um teste derrubar outro.
+- **Produtos são escolhidos pela característica, nunca por id.** A base é pública e reiniciada com frequência.
+- **Os totais esperados saem da regra de negócio** aplicada ao preço atual, e não de números fixos.
+- **Gherkin só nos fluxos de tela.** Nos testes de API, ele seria uma camada a mais sem leitor de negócio.
+- **Nenhuma espera por tempo fixo.** O teste espera o evento certo, como a resposta da API.
+
+<a id="pt-pipeline"></a>
+
+### 🔄 Pipeline
+
+A cada push ou pull request para a `main`, o GitHub Actions verifica lint, tipos e formatação e depois roda a suíte. Os relatórios ficam disponíveis para download por 14 dias, inclusive quando há falha.
+
+<a id="pt-limitacoes"></a>
+
+### ⚠️ Limitações conhecidas
+
+- O site é público e compartilhado: pode ficar lento ou ser reiniciado durante a execução. Para resultados mais estáveis, use a versão em Docker.
+- As imagens do teste visual dependem do sistema operacional. Por isso, são geradas localmente e ficam fora da pipeline.
+
+<a id="pt-autor"></a>
+
+### 👤 Autor
+
+**Eduardo Mussulini** - [github.com/eduardomussulini](https://github.com/eduardomussulini)
+
+<p align="right"><a href="#topo">⬆️ Voltar ao topo</a> &nbsp;|&nbsp; <a href="#english">🇺🇸 Read in English</a></p>
+
+---
+
+<a id="english"></a>
+
+## 🇺🇸 English
+
+<p>🇧🇷 <a href="#topo"><strong>Prefere ler em português? Clique aqui</strong></a></p>
+
+UI and API test automation framework for [Practice Software Testing (Toolshop)](https://practicesoftwaretesting.com), an online tool store built for software testing practice.
+
+**On this page:** [Coverage](#en-coverage) • [Tech stack](#en-stack) • [Getting started](#en-start) • [Commands](#en-commands) • [Architecture](#en-architecture) • [Scenario example](#en-example) • [Technical decisions](#en-decisions) • [Pipeline](#en-pipeline) • [Limitations](#en-limitations) • [Author](#en-author)
+
+<a id="en-coverage"></a>
+
+### ✅ Coverage
+
+| Project  | Tests | Scope                                                                                              |
+| -------- | ----- | -------------------------------------------------------------------------------------------------- |
+| `api`    | 55    | Authentication, registration, products, brands, cart, payment, invoices, permissions and contracts |
+| `bdd`    | 65    | Login, registration, catalog, cart, checkout, favorites, contact, navigation and admin area        |
+| `ui`     | 14    | Mocked backend, hybrid tests (API + UI) and accessibility                                          |
+| `mobile` | 2     | Menu and layout on a phone screen                                                                  |
+| `visual` | 2     | Image comparison (run separately)                                                                  |
+
+<a id="en-stack"></a>
+
+### 🛠️ Tech stack
+
+| Tool                | Role in the project                                     |
+| ------------------- | ------------------------------------------------------- |
+| Playwright          | UI and API automation                                   |
+| TypeScript          | Language, in strict mode                                |
+| Cucumber / Gherkin  | Business scenarios, integrated through `playwright-bdd` |
+| Zod                 | API contract validation                                 |
+| Faker               | Test data generation                                    |
+| axe-core            | Accessibility testing                                   |
+| ESLint and Prettier | Code quality and style                                  |
+| GitHub Actions      | Continuous integration                                  |
+
+<a id="en-start"></a>
+
+### ▶️ Getting started
+
+Prerequisites: [Node.js](https://nodejs.org) 22.13 or later and Git.
+
+```bash
+git clone https://github.com/eduardomussulini/toolshop-playwright.git
+cd toolshop-playwright
+npm install
+npx playwright install chromium
+npm test
+npm run relatorio
+```
+
+The last command opens the HTML report. To target another environment, such as Toolshop running in Docker, copy `.env.example` to `.env` and adjust the URLs.
+
+<a id="en-commands"></a>
+
+### 🏷️ Commands
+
+| Command                         | What it does                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| `npm test`                      | Runs API, BDD, UI and mobile tests                                              |
+| `npm run test:api`              | API tests only                                                                  |
+| `npm run test:bdd`              | Gherkin scenarios only                                                          |
+| `npm run test:ui`               | Mocked, hybrid and accessibility tests only                                     |
+| `npm run test:mobile`           | Phone screen tests only                                                         |
+| `npm run test:smoke`            | Tests tagged `@smoke`                                                           |
+| `npm run test:regression`       | Tests tagged `@regression`                                                      |
+| `npm run test:headed`           | Shows the browser while running                                                 |
+| `npm run test:interativo`       | Opens Playwright's interactive UI mode                                          |
+| `npm run test:navegadores`      | Smoke tests on Chromium, Firefox and WebKit (requires `npx playwright install`) |
+| `npm run test:visual:atualizar` | Creates the baseline images for visual tests                                    |
+| `npm run test:visual`           | Compares the screen against the baseline images                                 |
+| `npm run verificar`             | Lint, type check and formatting                                                 |
+
+<a id="en-architecture"></a>
+
+### 🏗️ Architecture
+
+```text
+Feature (Gherkin) → Step → Page / Component → Playwright → Toolshop
+API test ───────────────→ ToolshopApi ───────→ REST API
+```
+
+```text
+features/          Gherkin scenarios
+steps/             glue between scenarios and code
+src/
+  api/             API client
+  components/      parts shared by several pages
+  data/            test data generation
+  fixtures/        setup and cleanup for each test
+  pages/           Page Objects
+  schemas/         API contracts
+  utils/           environment, price calculation and mocks
+tests/             tests without Gherkin: api, ui, mobile and visual
+docs/              findings to investigate
+```
+
+Feature files, method names and comments are written in Portuguese.
+
+<a id="en-example"></a>
+
+### 📝 Scenario example
+
+The store gives a 5% discount when **more than half** of the units in the cart are eco-friendly. The scenario covers the values around that boundary. Translated from the original in Portuguese:
+
+```gherkin
+Scenario Outline: 5% eco-friendly discount - <case>
+  Given I have <eco> eco-friendly and <regular> regular units in the cart
+  Then the eco-friendly discount <result> be displayed
+  And the cart total should match <eco> eco-friendly and <regular> regular units
+
+  Examples:
+    | case              | eco | regular | result     |
+    | eco-friendly only | 1   | 0       | should     |
+    | above half        | 2   | 1       | should     |
+    | exactly half      | 1   | 1       | should not |
+    | below half        | 1   | 2       | should not |
+```
+
+<a id="en-decisions"></a>
+
+### 🎯 Technical decisions
+
+- **Each test that needs a customer creates its own through the API.** Accounts lock after three wrong passwords, so a shared user would let one test break another.
+- **Products are picked by their characteristics, never by id.** The database is public and reset frequently.
+- **Expected totals come from the business rule** applied to the current price, not from hardcoded numbers.
+- **Gherkin only for UI journeys.** In API tests it would be an extra layer with no business reader.
+- **No fixed waits.** Tests wait for the right event, such as the API response.
+
+<a id="en-pipeline"></a>
+
+### 🔄 Pipeline
+
+On every push or pull request to `main`, GitHub Actions checks lint, types and formatting, then runs the suite. Reports can be downloaded for 14 days, even when a test fails.
+
+<a id="en-limitations"></a>
+
+### ⚠️ Known limitations
+
+- The website is public and shared: it may be slow or get reset during a run. For steadier results, use the Docker version.
+- Visual test images depend on the operating system, so they are generated locally and kept out of the pipeline.
+
+<a id="en-author"></a>
+
+### 👤 Author
+
+**Eduardo Mussulini** - [github.com/eduardomussulini](https://github.com/eduardomussulini)
+
+<p align="right"><a href="#english">⬆️ Back to top</a> &nbsp;|&nbsp; <a href="#topo">🇧🇷 Ler em português</a></p>
