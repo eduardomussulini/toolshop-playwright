@@ -7,26 +7,30 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/**/*.ts', 'steps/**/*.ts', 'tests/**/*.ts'],
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+  },
+  {
+    files: ['src/**/*.ts', 'pt/**/*.ts', 'en/**/*.ts'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
-      // Esquecer um "await" é a causa nº 1 de teste instável em Playwright.
+      // A forgotten "await" is the number one cause of flaky Playwright tests.
       '@typescript-eslint/no-floating-promises': 'error',
-      // Fixture sem dependências precisa ser escrita como "async ({}, use)".
+      // A fixture with no dependencies has to be written as "async ({}, use)".
       'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],
     },
   },
   {
     ...playwright.configs['flat/recommended'],
-    files: ['tests/**/*.ts'],
+    files: ['pt/tests/**/*.ts', 'en/tests/**/*.ts'],
     rules: {
       ...playwright.configs['flat/recommended'].rules,
       'playwright/no-wait-for-timeout': 'error',
       'playwright/no-focused-test': 'error',
-      // Métodos "validar..." das páginas também contêm asserções.
-      'playwright/expect-expect': ['warn', { assertFunctionPatterns: ['validar'] }],
+      // The pages' "verify..." methods also contain assertions.
+      'playwright/expect-expect': ['warn', { assertFunctionPatterns: ['verify'] }],
     },
   },
 );

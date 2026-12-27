@@ -2,13 +2,25 @@ import { defineConfig, devices } from '@playwright/test';
 import { cucumberReporter, defineBddConfig } from 'playwright-bdd';
 import { env } from './src/utils/env';
 
-// Transforma os arquivos .feature em testes Playwright (pasta .features-gen, gerada pelo "bddgen").
-const pastaBdd = defineBddConfig({
-  features: 'features/**/*.feature',
-  steps: ['steps/**/*.ts', 'src/fixtures/index.ts'],
-});
+// Turns the .feature files into Playwright tests (.features-gen folder, created by "bddgen").
+const bddSuite = (language: 'pt' | 'en') =>
+  defineBddConfig({
+    featuresRoot: `${language}/features`,
+    features: `${language}/features/**/*.feature`,
+    steps: [`${language}/steps/**/*.ts`, 'src/fixtures/index.ts'],
+    outputDir: `.features-gen/${language}`,
+  });
+
+const ptBdd = bddSuite('pt');
+const enBdd = bddSuite('en');
+
+const chrome = devices['Desktop Chrome'];
+const phone = devices['Pixel 7'];
 
 export default defineConfig({
+  // Avoids starting right before the public site wipes its database (every hour, on the hour).
+  globalSetup: './src/utils/databaseReset.ts',
+
   timeout: 60_000,
   expect: {
     timeout: 10_000,
@@ -16,10 +28,10 @@ export default defineConfig({
   },
 
   fullyParallel: true,
-  // Impede que um test.only esquecido chegue à pipeline.
+  // Keeps a forgotten test.only from reaching the pipeline.
   forbidOnly: env.ci,
   retries: env.ci ? 2 : 0,
-  // O site é público e compartilhado: poucos workers para não sobrecarregá-lo.
+  // The site is public and shared: few workers, so we do not overload it.
   workers: env.ci ? 2 : 3,
 
   reporter: [
@@ -31,25 +43,35 @@ export default defineConfig({
 
   use: {
     baseURL: env.baseUrl,
-    // O Toolshop marca os elementos com data-test, e não com o padrão data-testid.
+    // Toolshop marks its elements with data-test instead of the default data-testid.
     testIdAttribute: 'data-test',
-    // O site escolhe o idioma pelo navegador. Fixamos inglês para os textos serem previsíveis.
+    // The site picks its language from the browser. English keeps the texts predictable.
     locale: 'en-US',
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
-    // Evidências só quando algo dá errado.
+    // Evidence is kept only when something goes wrong.
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     trace: 'retain-on-failure',
   },
 
   projects: [
-    { name: 'api', testDir: 'tests/api' },
-    { name: 'bdd', testDir: pastaBdd, use: { ...devices['Desktop Chrome'] } },
-    { name: 'bdd-firefox', testDir: pastaBdd, use: { ...devices['Desktop Firefox'] } },
-    { name: 'bdd-webkit', testDir: pastaBdd, use: { ...devices['Desktop Safari'] } },
-    { name: 'ui', testDir: 'tests/ui', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', testDir: 'tests/mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'visual', testDir: 'tests/visual', use: { ...devices['Desktop Chrome'] } },
+    // Suíte em português
+    { name: 'pt-api', testDir: 'pt/tests/api' },
+    { name: 'pt-bdd', testDir: ptBdd, use: { ...chrome } },
+    { name: 'pt-ui', testDir: 'pt/tests/ui', use: { ...chrome } },
+    { name: 'pt-mobile', testDir: 'pt/tests/mobile', use: { ...phone } },
+
+    // English suite
+    { name: 'en-api', testDir: 'en/tests/api' },
+    { name: 'en-bdd', testDir: enBdd, use: { ...chrome } },
+    { name: 'en-ui', testDir: 'en/tests/ui', use: { ...chrome } },
+    { name: 'en-mobile', testDir: 'en/tests/mobile', use: { ...phone } },
+
+    // On demand
+    { name: 'firefox', testDir: enBdd, use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', testDir: enBdd, use: { ...devices['Desktop Safari'] } },
+    { name: 'visual-pt', testDir: 'pt/tests/visual', use: { ...chrome } },
+    { name: 'visual-en', testDir: 'en/tests/visual', use: { ...chrome } },
   ],
 });

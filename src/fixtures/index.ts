@@ -1,147 +1,147 @@
 import type { Page } from '@playwright/test';
 import { test as base } from 'playwright-bdd';
 import { ToolshopApi } from '../api/ToolshopApi';
-import { Cabecalho } from '../components/Cabecalho';
-import { Notificacao } from '../components/Notificacao';
-import { gerarCadastro, type DadosDeCadastro } from '../data/usuarios';
+import { Header } from '../components/Header';
+import { Toast } from '../components/Toast';
+import { buildRegistration, type RegistrationData } from '../data/users';
 import { AdminPage } from '../pages/AdminPage';
-import { CadastroPage } from '../pages/CadastroPage';
+import { RegisterPage } from '../pages/RegisterPage';
 import { CheckoutPage } from '../pages/CheckoutPage';
-import { ContatoPage } from '../pages/ContatoPage';
+import { ContactPage } from '../pages/ContactPage';
 import { HomePage } from '../pages/HomePage';
-import type { EnderecoPorCep } from '../pages/enderecoPorCep';
+import type { PostcodeAddress } from '../pages/postcodeAddress';
 import { LoginPage } from '../pages/LoginPage';
-import { MinhaContaPage } from '../pages/MinhaContaPage';
-import { ProdutoPage } from '../pages/ProdutoPage';
-import type { Produto } from '../schemas';
+import { AccountPage } from '../pages/AccountPage';
+import { ProductPage } from '../pages/ProductPage';
+import type { Product } from '../schemas';
 import { env } from '../utils/env';
 
-export interface Cliente extends DadosDeCadastro {
+export interface Customer extends RegistrationData {
   id: string;
   token: string;
 }
 
-/** Memória do cenário: o que um step descobre e outro precisa usar depois. */
-export interface Contexto {
-  ecologico?: Produto;
-  comum?: Produto;
-  produto?: Produto;
-  cadastro?: DadosDeCadastro;
-  endereco?: EnderecoPorCep;
-  nomesDaPrimeiraPagina?: string[];
-  numeroDaFatura?: string;
+/** Scenario memory: what one step finds out and another one needs later. */
+export interface ScenarioData {
+  ecoProduct?: Product;
+  regularProduct?: Product;
+  product?: Product;
+  registration?: RegistrationData;
+  address?: PostcodeAddress;
+  firstPageNames?: string[];
+  invoiceNumber?: string;
 }
 
 interface Fixtures {
   api: ToolshopApi;
-  tokenAdmin: string;
-  criarCliente: (alteracoes?: Partial<DadosDeCadastro>) => Promise<Cliente>;
-  cliente: Cliente;
-  autenticar: (token: string) => Promise<void>;
-  usarCarrinho: (carrinhoId: string, quantidade: number) => Promise<void>;
-  contexto: Contexto;
-  cabecalho: Cabecalho;
-  notificacao: Notificacao;
+  adminToken: string;
+  createCustomer: (overrides?: Partial<RegistrationData>) => Promise<Customer>;
+  customer: Customer;
+  authenticate: (token: string) => Promise<void>;
+  useCart: (cartId: string, quantity: number) => Promise<void>;
+  scenario: ScenarioData;
+  header: Header;
+  toast: Toast;
   loginPage: LoginPage;
-  cadastroPage: CadastroPage;
+  registerPage: RegisterPage;
   homePage: HomePage;
-  produtoPage: ProdutoPage;
+  productPage: ProductPage;
   checkoutPage: CheckoutPage;
-  contatoPage: ContatoPage;
-  minhaContaPage: MinhaContaPage;
+  contactPage: ContactPage;
+  accountPage: AccountPage;
   adminPage: AdminPage;
 }
 
 /**
- * Fixtures: o Playwright entrega a cada teste só o que ele pede nos parâmetros,
- * prepara antes e limpa depois. Substitui o "new LoginPage()" e boa parte dos beforeEach.
+ * Fixtures: Playwright hands each test only what it asks for in its parameters, setting it up
+ * before and cleaning it up after. They replace "new LoginPage()" and most beforeEach hooks.
  */
 export const test = base.extend<Fixtures>({
-  // ---------- API e dados ----------
+  // ---------- API and data ----------
 
   api: async ({ playwright }, use) => {
     const request = await playwright.request.newContext({
       baseURL: env.apiUrl,
-      // Sem este cabeçalho, a API responde erros de validação com redirecionamento em vez de 422.
+      // Without this header the API answers validation errors with a redirect instead of a 422.
       extraHTTPHeaders: { Accept: 'application/json' },
     });
     await use(new ToolshopApi(request));
     await request.dispose();
   },
 
-  tokenAdmin: async ({ api }, use) => {
-    // O token vale poucos minutos, então é criado por teste, e não uma vez para a suíte toda.
-    await use(await api.criarToken(env.admin.email, env.admin.password));
+  adminToken: async ({ api }, use) => {
+    // The token lasts only a few minutes, so it is created per test, not once for the whole suite.
+    await use(await api.createToken(env.admin.email, env.admin.password));
   },
 
-  criarCliente: async ({ api }, use) => {
-    const criados: string[] = [];
+  createCustomer: async ({ api }, use) => {
+    const createdIds: string[] = [];
 
-    await use(async (alteracoes) => {
-      const dados = gerarCadastro(alteracoes);
-      const { id } = await api.cadastrarUsuario(dados);
-      criados.push(id);
-      return { ...dados, id, token: await api.criarToken(dados.email, dados.password) };
+    await use(async (overrides) => {
+      const data = buildRegistration(overrides);
+      const { id } = await api.registerUser(data);
+      createdIds.push(id);
+      return { ...data, id, token: await api.createToken(data.email, data.password) };
     });
 
-    // Limpeza de melhor esforço: a API recusa excluir quem já tem fatura, e isso não é
-    // falha do teste. A base pública também é reiniciada de tempos em tempos.
-    if (criados.length === 0) return;
+    // Best-effort cleanup: the API refuses to delete customers who have invoices, and that is not
+    // a test failure. The public database is also wiped every hour.
+    if (createdIds.length === 0) return;
     const login = await api.login(env.admin.email, env.admin.password);
     if (!login.ok()) return;
     const { access_token } = (await login.json()) as { access_token: string };
-    for (const id of criados) await api.excluirUsuario(id, access_token);
+    for (const id of createdIds) await api.deleteUser(id, access_token);
   },
 
-  cliente: async ({ criarCliente }, use) => {
-    await use(await criarCliente());
+  customer: async ({ createCustomer }, use) => {
+    await use(await createCustomer());
   },
 
-  contexto: async ({}, use) => {
+  scenario: async ({}, use) => {
     await use({});
   },
 
-  // ---------- Atalhos de estado (evitam repetir login e compra pela tela) ----------
+  // ---------- State shortcuts (no need to repeat login and shopping in the UI) ----------
 
-  autenticar: async ({ page }, use) => {
-    await use((token) => gravarNoNavegador(page, 'localStorage', { 'auth-token': token }));
+  authenticate: async ({ page }, use) => {
+    await use((token) => writeToBrowserStorage(page, 'localStorage', { 'auth-token': token }));
   },
 
-  usarCarrinho: async ({ page }, use) => {
-    await use((carrinhoId, quantidade) =>
-      gravarNoNavegador(page, 'sessionStorage', {
-        cart_id: carrinhoId,
-        cart_quantity: String(quantidade),
+  useCart: async ({ page }, use) => {
+    await use((cartId, quantity) =>
+      writeToBrowserStorage(page, 'sessionStorage', {
+        cart_id: cartId,
+        cart_quantity: String(quantity),
       }),
     );
   },
 
-  // ---------- Páginas e componentes ----------
+  // ---------- Pages and components ----------
 
-  cabecalho: async ({ page }, use) => use(new Cabecalho(page)),
-  notificacao: async ({ page }, use) => use(new Notificacao(page)),
+  header: async ({ page }, use) => use(new Header(page)),
+  toast: async ({ page }, use) => use(new Toast(page)),
   loginPage: async ({ page }, use) => use(new LoginPage(page)),
-  cadastroPage: async ({ page }, use) => use(new CadastroPage(page)),
+  registerPage: async ({ page }, use) => use(new RegisterPage(page)),
   homePage: async ({ page }, use) => use(new HomePage(page)),
-  produtoPage: async ({ page }, use) => use(new ProdutoPage(page)),
+  productPage: async ({ page }, use) => use(new ProductPage(page)),
   checkoutPage: async ({ page }, use) => use(new CheckoutPage(page)),
-  contatoPage: async ({ page }, use) => use(new ContatoPage(page)),
-  minhaContaPage: async ({ page }, use) => use(new MinhaContaPage(page)),
+  contactPage: async ({ page }, use) => use(new ContactPage(page)),
+  accountPage: async ({ page }, use) => use(new AccountPage(page)),
   adminPage: async ({ page }, use) => use(new AdminPage(page)),
 });
 
-/** Abre uma página leve do site só para existir uma origem onde gravar os dados. */
-async function gravarNoNavegador(
+/** Opens a lightweight page just to have an origin where the data can be stored. */
+async function writeToBrowserStorage(
   page: Page,
-  local: 'localStorage' | 'sessionStorage',
-  dados: Record<string, string>,
+  storage: 'localStorage' | 'sessionStorage',
+  data: Record<string, string>,
 ) {
   if (!page.url().startsWith(env.baseUrl)) await page.goto('/privacy');
   await page.evaluate(
-    ({ local, dados }) => {
-      for (const [chave, valor] of Object.entries(dados)) window[local].setItem(chave, valor);
+    ({ storage, data }) => {
+      for (const [key, value] of Object.entries(data)) window[storage].setItem(key, value);
     },
-    { local, dados },
+    { storage, data },
   );
 }
 
